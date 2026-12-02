@@ -1,0 +1,104 @@
+% =====================================================================
+%  Glosario de acrónimos y términos
+% =====================================================================
+\clearpage
+\section{Glosario de acrónimos y términos}
+\label{sec:glosario}
+
+\subsection{Acrónimos}
+\label{subsec:acronimos}
+
+\begin{description}
+  \item[API] \textit{Application Programming Interface}. Interfaz de programación
+    que permite a un programa comunicarse con otro; en este documento, la API web
+    (RESTCONF) de ODL.
+  \item[ARP] \textit{Address Resolution Protocol}. Protocolo que asocia una
+    dirección IP (capa 3) con una dirección MAC (capa 2) dentro de una red local.
+  \item[BR] \textit{Broadcast}. Tipo de paquete enviado desde un origen hacia
+    todos los dispositivos de una red local de forma simultánea.
+  \item[CSV] \textit{Comma-Separated Values}. Formato de archivo de texto con
+    valores separados por comas; se usa para registrar los movimientos de flujos
+    del programa de rebalanceo.
+  \item[DHCP] \textit{Dynamic Host Configuration Protocol}. Protocolo que asigna
+    de forma automática direcciones IP a los dispositivos de una red.
+  \item[ECMP] \textit{Equal-Cost Multi-Path}. Técnica de enrutamiento que
+    distribuye el tráfico entre varias rutas de igual costo mediante una función hash.
+  \item[HPE] \textit{Hewlett Packard Enterprise}. Fabricante de los switches
+    Aruba 2930F utilizados en los experimentos.
+  \item[IP / IPv4] \textit{Internet Protocol} (versión 4). Protocolo de capa 3
+    que identifica y direcciona a los equipos de una red mediante direcciones lógicas.
+  \item[JDK] \textit{Java Development Kit}. Entorno de desarrollo y ejecución de
+    Java, requerido para ejecutar el controlador ODL.
+  \item[LACP] \textit{Link Aggregation Control Protocol}. Protocolo para agrupar
+    varios enlaces físicos en un solo canal lógico.
+  \item[LAG] \textit{Link Aggregation Group}. Grupo de enlaces físicos agregados
+    que funcionan como un único enlace lógico.
+  \item[LLLF] \textit{Large Load Large Flow}. En este documento, flujo de paquetes
+    pesado que ocupa una fracción considerable de la capacidad de un enlace.
+  \item[MAC] \textit{Media Access Control}. Dirección física (capa 2) que
+    identifica de forma única a una interfaz de red.
+  \item[MTU] \textit{Maximum Transmission Unit}. Tamaño máximo, en bytes, de un
+    paquete que puede transmitirse por un enlace.
+  \item[NIC] \textit{Network Interface Card}. Tarjeta o interfaz de red de un equipo.
+  \item[ODL] \textit{OpenDaylight}. Plataforma de controlador SDN de código abierto.
+  \item[OSPF] \textit{Open Shortest Path First}. Protocolo de enrutamiento dinámico
+    de estado de enlace que calcula el camino más corto con el algoritmo de Dijkstra.
+  \item[OVS] \textit{Open vSwitch}. Switch virtual compatible con OpenFlow,
+    utilizado por Mininet para emular los switches spine.
+  \item[PBR] \textit{Policy-Based Routing}. Enrutamiento basado en políticas que
+    evalúa atributos adicionales de los paquetes para decidir su ruta.
+  \item[RESTCONF] Protocolo basado en HTTP para consultar y modificar la
+    configuración de dispositivos de red; es la API web de ODL.
+  \item[RFC] \textit{Request for Comments}. Documentos que definen estándares y
+    buenas prácticas de Internet.
+  \item[SDN] \textit{Software Defined Networking}. Red definida por software, con
+    el plano de control centralizado en un controlador.
+  \item[SL] \textit{Spine-Leaf}. Topología de red de dos niveles: switches
+    \textit{spine} (núcleo) y \textit{leaf} (acceso).
+  \item[SSH] \textit{Secure Shell}. Protocolo de acceso remoto seguro.
+  \item[STP] \textit{Spanning Tree Protocol}. Protocolo de capa 2 que bloquea
+    enlaces redundantes para evitar bucles en la red.
+  \item[TCP] \textit{Transmission Control Protocol}. Protocolo de transporte
+    orientado a conexión.
+  \item[UDP] \textit{User Datagram Protocol}. Protocolo de transporte no orientado
+    a conexión.
+  \item[VLAN] \textit{Virtual Local Area Network}. Red de área local virtual que
+    separa lógicamente segmentos de una red física.
+\end{description}
+
+\subsection{Términos}
+\label{subsec:terminos}
+
+\begin{description}
+  \item[Benchmarking] Conjunto de pruebas sistemáticas para medir el rendimiento
+    de la red bajo distintas condiciones de carga.
+  \item[Contenedor] Entorno de software aislado y empaquetado que se ejecuta
+    sobre Docker.
+  \item[Docker] Plataforma de virtualización ligera basada en contenedores.
+  \item[Fat tree] Topología jerárquica tradicional de tres niveles
+    (\textit{core}, \textit{aggregation} y \textit{access}).
+  \item[Flujo] Regla cargada en un switch SDN que indica cómo tratar los paquetes
+    que cumplen ciertas condiciones; también, secuencia de paquetes entre un
+    origen y un destino.
+  \item[Hash] Función que, a partir de campos del paquete, asigna siempre un mismo
+    flujo a un mismo enlace; es la base del reparto de tráfico de ECMP.
+  \item[Hello] Paquete de control que OSPF envía periódicamente para descubrir y
+    mantener a los switches vecinos.
+  \item[iperf3] Herramienta para medir el rendimiento (ancho de banda) de una red.
+  \item[Leaf] Switch de la capa de acceso de la topología Spine-Leaf, al que se
+    conectan los dispositivos finales.
+  \item[Mininet] Emulador de redes que permite crear hosts, switches y enlaces
+    virtuales en un solo equipo.
+  \item[OpenFlow] Protocolo de comunicación entre el controlador SDN y los
+    switches para instalar y consultar flujos.
+  \item[Packet loss] Pérdida de paquetes; porcentaje de paquetes enviados que no
+    llegan a su destino.
+  \item[Retransmisión] Reenvío de un segmento TCP que no fue confirmado por el
+    receptor.
+  \item[Spine] Switch de la capa superior de la topología Spine-Leaf que
+    interconecta a todos los switches leaf.
+  \item[Spine-Leaf Híbrida] Topología propuesta en este documento, con switches
+    spine SDN y switches leaf tradicionales.
+  \item[Throughput] Tasa de datos transferidos con éxito por unidad de tiempo.
+  \item[Unicast] Comunicación de un origen hacia un único destino.
+\end{description}

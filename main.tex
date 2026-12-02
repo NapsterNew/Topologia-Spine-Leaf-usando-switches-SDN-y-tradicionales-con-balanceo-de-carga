@@ -1,0 +1,191 @@
+% =====================================================================
+%  Plantilla de reporte académico
+%  Compilar con:  latexmk -pdf main.tex
+%  (o bien: pdflatex main && biber main && pdflatex main && pdflatex main)
+% =====================================================================
+\documentclass[12pt,letterpaper]{article}
+
+% ---------- Idioma y codificación ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{csquotes}
+
+% ---------- Formato de página ----------
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{fancyhdr}
+
+% ---------- Matemáticas, figuras y tablas ----------
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\graphicspath{{figuras/}}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{rotating} % figuras en página horizontal (sidewaysfigure)
+
+% ---------- Código fuente ----------
+\usepackage{xcolor}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!50!black}\itshape,
+  stringstyle=\color{red!60!black},
+  numbers=left, numberstyle=\tiny\color{gray},
+  frame=single, breaklines=true, showstringspaces=false,
+  tabsize=4, literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1
+                     {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+                     {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1
+                     {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+                     {ü}{{\"u}}1 {Ü}{{\"U}}1 {¿}{{?`}}1 {¡}{{!`}}1
+}
+\renewcommand{\lstlistingname}{Código}
+
+% ---------- Estilo claro para configuraciones de switches ----------
+\definecolor{cliFondo}{HTML}{FFFFFF}
+\definecolor{cliTexto}{HTML}{1F2328}
+\definecolor{cliComando}{HTML}{00695C}
+\definecolor{cliComentario}{HTML}{4E7F3A}
+\definecolor{cliTexto2}{HTML}{A0522D}
+\definecolor{cliBorde}{HTML}{B8BEC6}
+\lstdefinelanguage{arubacli}{
+  morekeywords={configure,terminal,vlan,name,untagged,tagged,ip,address,
+    exit,write,memory,hostname,routing,route,router,router-id,ospf,area,
+    backbone,enable,primary-vlan,openflow,controller-id,controller-interface,
+    instance,member,version,show,neighbor,interface,no,passive,
+    hello-interval,dead-interval},
+  sensitive=true,
+  morecomment=[l]{!},
+  morecomment=[l]{\#},
+  morestring=[b]",
+  alsoletter={-},
+}
+\lstdefinestyle{switchcli}{
+  language=arubacli,
+  backgroundcolor=\color{cliFondo},
+  basicstyle=\ttfamily\small\color{cliTexto},
+  keywordstyle=\color{cliComando}\bfseries,
+  commentstyle=\color{cliComentario}\itshape,
+  stringstyle=\color{cliTexto2},
+  numbers=none,
+  columns=fixed, basewidth=0.5em, keepspaces=true,
+  frame=single, framerule=0.8pt, rulecolor=\color{cliBorde},
+  framesep=6pt, xleftmargin=6pt, xrightmargin=6pt,
+  aboveskip=1em, belowskip=1em,
+}
+
+% =====================================================================
+%  CONFIGURACIONES vs COMANDOS (vs CÓDIGO)
+%  - configuracion : configuraciones completas de switches que se aplican
+%                    como bloque. Título "Configuración N", label cfg:...
+%  - comando       : instrucciones que se teclean en una terminal o en el
+%                    CLI del switch (y su salida). Título "Comando N", cmd:...
+%  - codigo        : código fuente real (Python, etc.). Título "Código N", lst:...
+%  Cada tipo lleva su propia numeración.
+% =====================================================================
+\definecolor{cmdFondo}{HTML}{F3F4F6}
+\definecolor{cmdBarra}{HTML}{2F6FB3}
+\definecolor{cmdTexto}{HTML}{1F2328}
+\lstdefinestyle{terminal}{
+  backgroundcolor=\color{cmdFondo},
+  basicstyle=\ttfamily\small\color{cmdTexto},
+  keywordstyle=\color{cmdBarra}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  numbers=none,
+  frame=leftline, framerule=3pt, rulecolor=\color{cmdBarra},
+  framesep=6pt, xleftmargin=9pt, xrightmargin=0pt,
+  columns=fixed, basewidth=0.5em, keepspaces=true,
+  aboveskip=1em, belowskip=1em,
+}
+
+% Entorno para código fuente (estilo general con números de línea)
+\lstnewenvironment{codigo}[1][]{\lstset{#1}}{}
+
+\makeatletter
+% Entorno para configuraciones de switches, con contador independiente
+\newcounter{configuracion}
+\lstnewenvironment{configuracion}[1][]{%
+  \renewcommand{\lstlistingname}{Configuración}%
+  \let\c@lstlisting\c@configuracion
+  \def\theHlstlisting{configuracion.\arabic{lstlisting}}%
+  \lstset{style=switchcli,#1}%
+}{}
+
+% Entorno para comandos, con contador independiente
+\newcounter{comando}
+\lstnewenvironment{comando}[1][]{%
+  \renewcommand{\lstlistingname}{Comando}%
+  \let\c@lstlisting\c@comando
+  \def\theHlstlisting{comando.\arabic{lstlisting}}%
+  \lstset{style=terminal,#1}%
+}{}
+\makeatother
+
+% ---------- Bibliografía ----------
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{bibliografia.bib}
+
+% ---------- Hipervínculos (cargar al final) ----------
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Datos del documento ----------
+\newcommand{\titulo}{Topología Spine-Leaf Usando Switches Spine SDN y Switches Leaf Tradicionales}
+\newcommand{\subtitulo}{Implementación y Balanceo de Carga}
+\newcommand{\autor}{Mauricio Naim López López}
+\newcommand{\institucion}{Universidad Autónoma de San Luis Potosí}
+\newcommand{\facultad}{Facultad de Ingeniería}
+\newcommand{\materia}{Redes SDN}
+\newcommand{\profesor}{Dr. Pedro David Arjona Villacaña}
+\newcommand{\fecha}{\today}
+
+% ---------- Encabezado y pie de página ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\titulo}
+\fancyhead[R]{\small\materia}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{15pt}
+
+% Estilo "plain" (lo usan páginas especiales) también con número de página
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+\begin{document}
+
+% Numeración arábiga desde la portada (la portada no aparece en el índice)
+\pagenumbering{arabic}
+\input{secciones/portada}
+
+\tableofcontents
+\clearpage
+
+% 1. Glosario de acrónimos y términos
+\input{secciones/glosario}
+
+% 2. Resumen
+\clearpage
+\input{secciones/resumen}
+
+% 3. Contenido
+\input{secciones/contenido}
+
+% 4. Conclusiones
+\input{secciones/conclusiones}
+
+% 5. Bibliografía
+\clearpage
+\printbibliography[heading=bibnumbered,title={Bibliografía}]
+
+% 6. Apéndice
+\input{secciones/apendice}
+
+\end{document}

@@ -1,0 +1,568 @@
+% =====================================================================
+%  Contenido principal
+% =====================================================================
+\clearpage
+\section{Contenido}
+\label{sec:contenido}
+
+En esta sección se abarcará a profundidad los experimentos realizados en orden, mostrando teoría investigada, pruebas realizadas, correcciones, problemas encontrados, entre otros hallazgos conseguidos.
+
+\subsection{Problema del primer experimento}
+Se busca implementar una red con una topología Spine-Leaf, la cual es una topología que reemplaza el modelo tradicional de árbol, esta topología se compone como su nombre lo indica de dos capas, la capa inferior (Leaf), que conecta a los dispositivos finales (servidores, sistemas de almacenamiento, equipos de cómputo, etc.), y la capa superior (Spine) que busca formar la parte de alta velocidad de la red, la cual interconecta a los switches inferiores (leafs) en una estructura de malla, conectando cada switch leaf con cada switch spine, los switches leaf no se conectan directamente entre sí con otros leaf, esto lo hacen a través de los switches spine.
+\subsection{Desarrollo del primer experimento}
+Para la implementación de este experimento primero se definio la topología en un diagrama sencillo como se muestra en la Figura \ref{fig:TopologiaExperimento1} para tener claro como se deben de conectar los switches, a través de qué puertos y cuantos hosts y switches deben de existir. Para este experimento se optó por tener 2 switches Spine, 3 switches Leaf y el controlador el cual se conectará únicamente a los switches Spine. Cada switch leaf tendrá una subred lógica, esto haciendo uso de una VLAN que se usará para la capa de datos, en este caso, la VLAN asignada para la capa de datos será la 100, donde tendrá asignados 3 hosts o dispositivos finales. Cabe destacar que los leafs se conectarán a través del puerto 1 y 2 a los spines respectivamente y de la misma forma, los spines se conectan a través de los puertos 1 a 3 a los leafs respectivamente. Finalmente, los 3 hosts de cada subred se asignaran a los puertos 13-15 de los leafs en el switch físico. \\
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{TopologiaExperimentoA.png}
+  \caption{Topología diseñada para el primer experimento.}
+  \label{fig:TopologiaExperimentoA}
+\end{figure}
+
+En base a la topología anterior de la Figura \ref{fig:TopologiaExperimentoA}, se definio la Tabla \ref{tab:tabdireccionamiento} la cual es la tabla de direccionamiento con la cual podemos saber que direcciones IPv4 asignar a los equipos y nombres de los equipos. De forma más detallada, todos los switches tendrán la VLAN 100 para gestión por medio de SSH y la VLAN 300 para marcar los puertos sin usar, los switches Spine tendrán la VLAN 10 para comunicación con el controlador, los leafs tendrán la VLAN 200 que se usa para la capa de datos y transito entre leafs.\\
+
+El controlador tendrá una dirección IP fija que este dentro de la subred de gestión de todos los switches, en este caso 192.168.1.10. Finalmente los dispositivos finales o hosts tendrán las direcciones asignadas de la Tabla \ref{tab:tabdireccionamiento}, en este caso 10.0.x.y, donde x es la subred o leaf a la que pertenece mientras que 'y' el número de host del dispositivo final. Todos los equipos manejarán la submáscara de red como prefijo /24 o 255.255.255.0.
+
+
+\begin{table}[H]
+  \centering
+  \caption{Tabla de direccionamiento.}
+  \label{tab:tabdireccionamiento}
+  \begin{tabular}{llcc}
+    \toprule
+    \textbf{Equipo} & \textbf{Nombre} & \textbf{Dirección IPv4} & \textbf{Interfaz}\\
+    \midrule
+    Spine 1 & S1 & 192.168.1.11 & VLAN 100\\
+    Spine 2 & S2 & 192.168.1.12 & VLAN 100\\
+    Leaf 1 & L1 & 192.168.1.13 & VLAN 100\\
+    Leaf 2 & L2 & 192.168.1.14 & VLAN 100\\
+    Leaf 3 & L3 & 192.168.1.15 & VLAN 100\\
+    Leaf 1 & L1 & 10.0.1.0 & VLAN 200\\
+    Leaf 2 & L2 & 10.0.2.0 & VLAN 200\\
+    Leaf 3 & L3 & 10.0.3.0 & VLAN 200\\
+    Controlador & ODL & 192.168.1.10 & NIC \\
+    Host 1 & H1 & 10.0.1.1 & NIC \\
+    Host 2 & H2 & 10.0.1.2 & NIC \\
+    Host 3 & H3 & 10.0.1.3 & NIC \\
+    Host 4 & H4 & 10.0.2.1 & NIC \\
+    Host 5 & H5 & 10.0.2.2 & NIC \\
+    Host 6 & H6 & 10.0.2.3 & NIC \\
+    Host 7 & H7 & 10.0.3.1 & NIC \\
+    Host 8 & H8 & 10.0.3.2 & NIC \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Primer intento: Mininet}
+La primer prueba realizada fue usando Mininet~\cite{mininet}, el cual es un software para simular redes en una maquina virtual, para poder observar como se comporta y después poder hacerlo en equipo físico, esto se hizo en un contenedor de Docker~\cite{docker}, el cual es un software de virtualización que permite usar maquinas virtuales y software empaquetado que es a lo que se llama como contenedores.\\
+
+Una vez establecido lo anterior, se instalaron dos contenedores siguiendo la guía del Dr. Arjona~\cite{mininetODL} de pruebas con Mininet y OpenDayLight, donde este último es un controlador de redes definidas por software que proporciona control centralizado, programable y monitoreo para infraestructura de red en cualquier escala, para tener una referencia, las versiones utilizadas del software mencionado previamente son:
+\begin{enumerate}
+  \item la imagen de iwaseyusuke para Mininet de dockerhub \cite{iwaseyusuke}
+  \item la imagen de Fedora minimal versión 41 de dockerhub \cite{fedoraISO}
+  \item ODL en su versión Chromium o 0.24.1 \cite{odllist}
+  \item Java Development Kit (JDK) 21. \cite{javalist}
+\end{enumerate}
+
+Es necesario hacer un contenedor con la imagen de Fedora para poder instalar ODL ya que no tiene una imagen para poder correr en Docker, es necesario que la máquina que ejecute el controlador de ODL tenga instalado java con una versión compatible para la versión que se busque usar de ODL.\\
+
+Una vez con los contenedores instalados y configurados correctamente, dentro de Mininet iniciamos la red con 2 switches ovs con el protocolo 'OpenFlow13'~\cite{openflow13} para los spine, 3 switches tradicionales para los leaf y 9 hosts, 3 hosts por cada switch leaf, los cuales como mencionamos en la Topología [\ref{fig:TopologiaExperimentoA}] se inicializan los spine con links entre los leafs y se inicializan los leafs con links entre los hosts, de la misma forma, como se muestra en la tabla de direccionamiento [\ref{tab:tabdireccionamiento}] se asignan las IPs a los hosts y a las VLAN de los switches.\\
+
+Una vez iniciada la red, se inicializa el controlador ODL configurado con su ip local 127.0.0.1:6653, para este punto los switches leaf únicamente tienen configuración básica y STP con el objetivo de que no se haga un bucle usando broadcast, y los spine operando sin flujos, por lo que lo siguiente fue crear los flujos necesarios para que la red funcionara correctamente. \\
+
+\subsubsection{Flujos del primer experimento}
+Como primer instancia, es necesario tener en cuenta que existen flujos específicos para usar Address Resolution Protocol (ARP), el cuál es un protocolo fundamental de comunicación ya que mapea una direccion IP de capa 3 o lógica con su direccion MAC de capa 2 o física en una red local, en otras palabras ARP permite a los dispositivos descubrir las direcciones MAC de otros dispositivos a través de su dirección IP y de esta forma asegurar que los paquetes lleguen al host destino en la red, y además de estos, flujos específicos para Broadcast (BR), el cual es un tipo de paquete que se envían de un origen a todos los dispositivos de una red local simultáneamente, este tipo de paquete va de la mano de el paquete ARP o para asignación de direcciones por el protocolo DHCP, además de flujos de transferencia. \\
+
+Los flujos necesarios para poder hacer funcionar la red híbrida son los siguientes:
+
+\begin{enumerate}
+  \item Flujos de ARP 
+  \item Flujos de transferencia (unicast)
+\end{enumerate}
+
+Y la tabla \ref{tab:tabflujosmininet} muestra el total de flujos, donde se tienen 9 unicast o flujos de transferencia por spine, debido a que es un flujo de transferencia por host en cada spine, además de 5 ARP y BR por spine, ya que estamos usando 5 switches en total, sin embargo en un spine no se carga el flujo ARP debido a que podría provocar ciclos y nunca parar, dandonos un total de 27 flujos, 18 de transferencia y 9 de ARP y BR.
+
+\begin{table}[H]
+  \centering
+  \caption{Tabla de flujos para mininet.}
+  \label{tab:tabflujosmininet}
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Spine} & \textbf{Flujos de flood (ARP y BR)} & \textbf{Transferencia (unicast)} & \textbf{Total}\\
+    \midrule
+      S1 (eth1 - eth5) & 5 & 9 & 14\\
+      S2 (eth1 - eth4) & 4 & 9 & 13\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Resultados en mininet}
+De forma general, la topología funciona
+
+\subsection{Transferencia a la red física con los switches aruba}
+Siguiendo la topología de la figura \ref{fig:TopologiaExperimentoA} y su tabla de direccionamiento \ref{tab:tabdireccionamiento}, con el éxito de la topología en mininet ahora se instalo en la red física, configurando de forma básica los switches leaf y los spine se configuraron como switches SDN. \\
+
+Los switches que se usaron para este experimento son los Aruba 2930f J253A de HPE\\
+
+La configuración de los switches leaf (tradicionales) es la siguiente, es importante notar que la dirección ip de la vlan 100 cambia según el switch que se este configurando:
+
+\begin{configuracion}[caption={Configuración de switches leaf}, label={cfg:leafsFisica}]
+configure terminal
+
+ --- VLAN de gestión ---
+vlan 100
+   name admin
+   untagged 24
+   ip address 192.168.1.13 255.255.255.0
+   exit
+primary-vlan 100
+
+ --- VLAN de datos: hosts y uplinks en el mismo dominio de capa 2 ---
+vlan 200
+   name data
+   untagged 1-2,13-15
+   no ip address
+   exit
+
+ --- VLAN de puertos sin usar ---
+ vlan 300
+   name unusedPorts
+   untagged 3-12, 16-23, 25-28
+   no ip address
+   exit
+
+write memory
+\end{configuracion}
+
+La configuración de los switches spine (SDN) es la siguiente:
+\begin{configuracion}[caption={Configuración de switches spine}, label={cfg:spinesFisica}]
+configure terminal
+
+! --- VLAN de gestión: conexión con ODL y SSH ---
+vlan 100
+   name admin
+   untagged 24
+   ip address 192.168.1.11 255.255.255.0
+   exit
+primary-vlan 100
+
+! --- VLAN de la instancia OpenFlow: los puertos hacia los leafs ---
+vlan 10
+   name redSDN
+   untagged 1-3
+   no ip address
+   exit
+
+ --- VLAN de puertos sin usar ---
+vlan 300
+   name unusedPorts
+   untagged 4-23, 25-28
+   no ip address
+   exit
+
+! --- OpenFlow ---
+openflow
+   controller-id 1 ip 192.168.1.10 controller-interface vlan 100
+   instance spine
+      member vlan 100
+      controller-id 1
+      version 1.3
+      enable
+      exit
+   enable
+   exit
+
+write memory
+\end{configuracion}
+\subsection{Flujos para la topología física}
+
+Los flujos que se usaron para los switches spine que son SDN fueron exactamente los mismos que se cargaron en la topología con mininet en la tabla [\ref{tab:tabflujosmininet}]\\
+
+\subsection{Resultados de la topología física}
+
+Los resultados de la topología física híbrida funcionan correctamente en cuanto que los dispositivos de la red y la red tienen comunicación, para comprobar su correcto funcionamiento se realizaron pruebas de iperf3~\cite{iperf3} en primer instancia para determinar como se comportaba, posteriormente se hicieron pruebas de estrés a través de un programa el cual hace benchmarking de red por medio de iperf3 para medir que rendimiento alcanza la topología, además de esto, las pruebas usaron protocolos de red TCP y UDP con tamaños de paquete o maximum transmission unit (MTU) de 64, 128, 256, 512, 1024 bytes y el límite del MTU estándar para cada protocolo que fue para UDP 1448 y para TCP 1460, esto por que sus cabeceras tienen un tamaño diferente y también se incluyen en el MTU.\\
+
+Con esto dicho, la primer prueba es simplemente verificar el funcionamiento de la red a través de un flujo de paquetes de iperf3 de un host a otro host entre diferentes subredes, para ello un equipo de una subred tiene que estar escuchando o en modo servidor mientras que el otro equipo mandar paquetes como cliente a través de su direccion ip, los parametros para las pruebas de iperf3 basados en la topología \ref{fig:TopologiaExperimento1} fueron las siguientes:
+
+\begin{table}[H]
+  \centering
+  \caption{Tabla de parametros para pruebas con iperf3 de la topología física}
+  \label{tab:tabpruebas}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lllcccc}
+    \toprule
+        \textbf{Host origen} & \textbf{Host destino} & \textbf{Ip destino} & \textbf{Protocolo} & \textbf{MTU} & \textbf{Throughput} & \textbf{Duración}\\
+    \midrule
+      H1 & H4 & 10.0.2.1 & TCP & 1460 & 900 Mbit/s & 30\\
+      H1 & H4 & 10.0.2.1 & UDP & 1448 & 900 Mbit/s & 30\\
+      H2 & H7 & 10.0.3.1 & TCP & 1460 & 900 Mbit/s & 30\\
+      H2 & H7 & 10.0.3.1 & UDP & 1448 & 900 Mbit/s & 30\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+El siguiente comando \ref{cmd:iperf3} nos muestra un ejemplo de prueba de iperf3 de la tabla anterior usando el protocolo TCP, donde -c es la dirección destino, -b es el throughput límite, -l el tamaño del paquete y -t duración de la prueba en segundos, para poder usar el protocolo UDP únicamente se agrega como parametro -u
+
+\begin{comando}[language=bash, caption={Ejemplo de comando para pruebas de iperf3}, label={cmd:iperf3}]
+  USER$ iperf3 -c 10.0.2.1 -b 900M -l 1460 -t 30
+\end{comando}
+
+Y una vez terminados los anteriores y verificando que la red tenga comunicación correctamente entre todos los hosts y subredes, la siguiente prueba es hacer uso de el programa que hace el benchmarking de la red de la misma forma usando iperf3, para ello cada ejecución de iperf3 dura 30 segundos, tienen pausa de 5 segundos entre cada ejecución, hace uso de los dos protocolos (TCP y UDP) en dos pruebas diferentes, se ejecutan de 15 a 30 repeticiones mínimas de la prueba según que tantas repeticiones fueron exitosas, cada una con diferentes tamaños de paquetes (64, 128, 256, 512, 1024 y 1400), haciendo uso de 1Gb/s de bitrate por par cliente-servido, usamos 1Gb/s ya que es el máximo soportado por los links entre switches\\
+
+El programa lo que hace en base a una selección de parametros en su comando de ejecución es medir el rendimiento entre pares de diferentes subredes, de forma breve, se tienen pruebas de a1-a4, donde cada prueba consta de hacer uso de pares concurrentes entre cliente-servidor, por ejemplo el experimento a1 usa 1 solo par de hosts de diferentes subredes como H1 -> H5 (L1 - L2) y de esta forma se le suman pares según cambie el experimento, con a4 se hace uso de 4 pares de hosts de la red, que para esta topología \ref{fig:TopologiaExperimento1} es el máximo de pares ya que solo se tienen 9 hosts, buscando saturar tanto como se pueda la red para medir que tanta capacidad de bitrate es capaz de soportar simultáneamente.\\
+
+La siguiente tabla \ref{tab:tabbenchmarking} muestra los pares que se usaron para este benchmarking:
+
+\begin{table}[H]
+  \centering  \caption{Tabla de pruebas hechas con programa de benchmarking de iperf3}
+  \label{tab:tabbenchmarking}
+  \begin{tabular}{lccc}
+    \toprule
+      \textbf{Prueba} & \textbf{Pares concurrentes} & \textbf{Spine-Leaf} & \textbf{Bitrate utilizado}\\
+    \midrule
+      a1 & 1 & p1: H1->H5(L1->L2) & 1Gb/s\\
+      a2 & 2 & + p2: H2->H6(L1->L2) & 2Gb/s\\
+      a3 & 3 & + p3: H3->H7(L1->L3) & 3Gb/s\\
+      a4 & 4 & + p4: H4->H8(L2->L3) & 4Gb/s\\
+      \bottomrule
+  \end{tabular}
+\end{table}
+
+Ahora, el comando utilizado para la ejecución del programa de benchmarking, algunos ejemplos para le ejecución de este son los siguientes: \ref{cmd:benchmark}:
+
+\begin{comando}[language=bash, caption={Comandos para ejecución del programa de benchmarking}, label={cmd:benchmark}]
+# Ver la ayuda con todos los parámetros y sus valores por defecto
+python3 physical.py --help
+
+  # Un solo par, solo TCP, un solo tamaño
+python3 physical.py --experiment a1 --protocol tcp --sizes 1400
+
+# a1 en Spine-Leaf, TCP + UDP, todos los tamaños 
+python3 physical.py --experiment a1 --topology sl
+
+# Toda la topología
+python3 physical.py --experiment all --topology sl
+
+# Guardar en una carpeta específica
+python3 physical.py --experiment a1 --topology sl \
+    --output-dir ~/resultados/prueba_piloto
+\end{comando}
+
+\subsubsection{Resultados del benchmarking}
+
+Al haber realizado las pruebas de benchmarking podemos observar en la figura \ref{fig:benchmbps} que el primer experimento es funcional y permite la comunicación entre toda la red, por otra parte se generó un nuevo problema, el cual es el aprovechamiento y balanceo de carga en el ancho de banda de la red, problema que se ve reflejado en los resultados.
+
+\begin{sidewaysfigure}[p]
+  \centering
+  \includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{benchmbps.png}
+  \caption{Resultados de la topología hídrida en Mbit/s para todos los experimentos.}
+  \label{fig:benchmbps}
+\end{sidewaysfigure}
+
+La primera observación encontrada es que al manejar tamaños de paquetes más grandes también el throughput aumenta considerablemente, mostrando que hay una limitación en los buffer de los hosts que no son capaces de mandar cantidades grandes de paquetes en un segundo con tamaños más pequeños, esto debido a que mientras más pequeño el paquete más paquetes se tienen que enviar, y mientras más grande el paquete, menos paquetes se envían y menos saturación del buffer hay, como se muestra en la figura \ref{fig:benchmbps}.\\
+
+\begin{sidewaysfigure}[p]
+  \centering
+  \includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{benchloss.png}
+  \caption{Resultados de la topología hídrida en packet loss porcentual para todos los experimentos.}
+  \label{fig:benchloss}
+\end{sidewaysfigure}
+
+La segunda observación en cuanto a la figura \ref{fig:benchloss} nos muestra más claramente el porque surgió el nuevo problema del balanceo de carga, cuando se usan 2 o más flujos que busquen saturar la red desde hosts diferentes no se aprovecha correctamente los links que hay entre spine-leaf para poder soportar la carga de paquetes entre ambos, si no que en su lugar se satura un único link, colisionando los flujos de paquetes y provocando packet loss ya que ambos flujos de paquetes quieren saturar un mismo canal.\\
+
+\subsection{Problema del segundo experimento}
+
+Con el surgimiento del nuevo problema, ahora se busca poder aprovechar ambos canales entre cada spine-leaf para saturar correctamente el ancho de banda que puede proveer la red y así conseguir que no colisionen los flujos y no haya packet loss entre ellos.
+
+\subsection{Primer acercamiento: Equal Cost Multi-Path (ECMP)}
+
+Equal Cost Multi-Path (ECMP)~\cite{rfc2992} es un protocolo de red que permite a un router o switch distribuir los paquetes hacia un solo destino a través de multiples mejores caminos que tengan metricas de ruteo iguales, donde se habilita el balanceo de carga y redundancia al distribuir tráfico de la red sobre links paralelos y de esa forma aumentando el ancho e banda total asegurando tolerancia a fallos si es que un camino no esta disponible por alguna razón. \\
+
+\subsubsection{Topología de la red con ECMP}
+
+\subsubsection{Implementación de ECMP en la red}
+
+En los switches de HPE que se usan en este experimento los cuales son los aruba 2930f J253A, tienen implementado el protocolo de ECMP, sin embargo no hay información sobre como lo trabaja en ninguna fuente oficial, solo explicación de como aplicarlo.
+
+\subsubsection{Configuración de switches}
+
+Los switches spine no se configura nada adicional debido a que funcionan por flujos, mientras que los switches leaf si tienen cambios en su configuración para poder habilitar el protocolo de ECMP, para ello tenemos que tener en cuenta que los switches pasarán a ser de capa 3 porque ECMP hace uso de ruteo y para balancear la carga por lo mismo los paquetes se tienen que enrutar entre VLANs, como si fueran un router, a su vez tenemos que asignar una dirección ip en las VLAN para que tengan comunicación entre ellas y de esta forma establecer rutas estáticas para el balanceo de carga a través de estas, usaremos 2 VLAN de tránsito de paquetes para poder redirigir los paquetes, una VLAN para el primer spine y otra VLAN para el otro spine.\\
+
+Con esto dicho, la configuración de los switches leaf es la siguiente:
+
+\begin{configuracion}[caption={Configuración de los switches leaf con ECMP}, label={cfg:ecmp}]
+hostname "L1"
+ip routing   #habilitamos ip routing en los switches para su funcionamiento como capa 3
+vlan 100
+   name "admin"
+   untagged 24-28
+   ip address 192.168.1.13 255.255.255.0
+   exit
+vlan 101  #VLAN de tránsito del primer spine
+   name "transito_S1"
+   untagged 1                                
+   ip address 172.16.1.1 255.255.255.0 #dirección ip para redirigir los paquetes del primer spine
+   exit
+vlan 102  #VLAN de tránsito del segundo spine
+   name "transito_S2"
+   untagged 2                                
+   ip address 172.16.2.1 255.255.255.0  #dirección ip para redirigir los paquetes del segundo spine
+   exit
+vlan 200
+   name "data"
+   untagged 13-15                            
+   ip address 10.0.1.254 255.255.255.0  #Asignamos gateway para los hosts
+   exit
+vlan 300
+   name "unused ports"
+   untagged 3-12,16-23
+   no ip address
+   exit
+# Asignamos dos rutas de igual costo a cada subred, una por spine
+ip route 10.0.2.0 255.255.255.0 172.16.1.2
+ip route 10.0.2.0 255.255.255.0 172.16.2.2
+ip route 10.0.3.0 255.255.255.0 172.16.1.3
+ip route 10.0.3.0 255.255.255.0 172.16.2.3
+
+write memory
+\end{configuracion}
+
+Una vez con esto el protocolo ECMP esta debidamente implementado y debería de funcionar el balanceo de carga de los paquetes.
+
+\subsubsection{Resultados de ECMP}
+
+Lamentablemente, los resultados fueron exactamente los mismos, a excepción de hacer uso de más de 8 flujos por link, lo cual si permitio balancear la carga, pero al tener menos de 8 flujos por link los flujos colisionaban sin poder tener un razonamiento del porque hace esto la red, ya que al mismo tiempo tampoco hay información sobre como esta implementado el protocolo en estos switches.\\
+
+Lo único que se pudo sacar de este intento es el patron de ECMP, mientras más flujos esten activos, mejor va a rendir el balanceo de carga.
+
+\subsection{Segundo acercamiento: Open Shortest Path First (OSPF)}
+
+Open Shortest Path First (OSPF)~\cite{rfc2328} es un protocolo de enrutamiento dinámico de estado de enlace (Link-State), esto lo hace haciendo uso de paquetes de control que envía el switch cada 3 segundos en los switches aruba, este paquete se denomina como paquete "Hello", el cuál nos permite descubrir y mantener a los switches vecinos como rutas dinámicas y aprenderlas de forma automática y dinámica.\\
+Usamos OSPF para este intento del experimento debido a que ECMP no detecta fallas o links caídos por si solo ya que hace uso de rutas estáticas, solo se reflejaría si es que cae la VLAN, por lo que puede que en un caso específico al caer un link en el switch este siga redirigiendo tráfico por el link que no esta funcionando, con OSPF esto cambia, aproximadamente en un intervalo de 3 segundos es capaz de detectar que un link cayó y retirar su ruta dinámica para evitar el problema anterior. \\
+
+De la misma forma, si se llega a escalar la red aún más abre la oportunidad de evitar establecer esas rutas a mano como si fuera ECMP, si no que el mismo protocolo ya hace esta parte en caso de que llegue un leaf nuevo.\\
+
+Además de esto, otro objetivo es buscar mejora en el balanceo de carga dentro de este experimento en caso de que este implementado de otra forma en los switches aruba 2930f.
+
+\subsubsection{Topología de red para OSPF}
+
+\subsubsection{Configuración de los switches con OSPF}
+
+La configuración de la misma forma que con ECMP cambia, en base al intento anterior, se tienen que retirar las rutas estáticas y posteriormente se agrega OSPF para evitar colisiones entre ambos protocolos, para ello, la configuración en los leafs implementada fue la siguiente:
+
+\begin{configuracion}[caption={Configuración de los switches leaf con el protocolo OSPF}, label={cfg:ospf}]
+hostname "L1"
+ip routing
+ip router-id 1.1.1.1  # Identificador OSPF de L1
+
+vlan 100
+   name "admin"
+   untagged 24-28
+   ip address 192.168.1.13 255.255.255.0
+   exit                                     
+vlan 101
+   name "transito_S1"
+   untagged 1
+   ip address 172.16.1.1 255.255.255.0
+   ip ospf area backbone  # Área de red lógica
+   ip ospf hello-interval 1  # Intervalo configurable en segundos de los paquetes hello 
+   ip ospf dead-interval 3 #intervalo configurable en segundos para links caídos
+   exit
+vlan 102
+   name "transito_S2"
+   untagged 2
+   ip address 172.16.2.1 255.255.255.0
+   ip ospf area backbone   # Área de red lógica
+   ip ospf hello-interval 1 # lo mismo que la vlan 101
+   ip ospf dead-interval 3  # lo mismo que la vlan 101
+   exit
+vlan 200
+   name "data"
+   untagged 13-15
+   ip address 10.0.1.254 255.255.255.0
+   ip ospf area backbone   # Área de red lógica
+   ip ospf passive   # No se envían paquetes hello a los hosts
+   exit
+vlan 300
+   name "unused ports"
+   untagged 3-12,16-23
+   no ip address
+   exit
+
+# Habilitar el modo de OSPF en el switch
+router ospf
+   area backbone # Área de red lógica con la cual se trabajará con las subredes y hosts
+   enable
+   exit
+
+# quitamos las rutas estáticas de la etapa anterior
+no ip route 10.0.2.0 255.255.255.0 172.16.1.2
+no ip route 10.0.2.0 255.255.255.0 172.16.2.2
+no ip route 10.0.3.0 255.255.255.0 172.16.1.3
+no ip route 10.0.3.0 255.255.255.0 172.16.2.3
+
+write memory
+\end{configuracion}
+
+De este forma, en teoría OSPF esta basado en ECMP por el balanceo de carga a través de las rutas, lo único que cambia entre ambos protocolos es que uno lo puedo hacer dinámicamente y detectar fallos y tener más tolerancia a fallos que el otro, una vez terminado de configurar todos los switches con OSPF ahora verificamos que los switches hayan aprendido las rutas y descubierto a los demás switches con los siguientes comandos:
+
+\begin{comando}[language=arubacli, caption={Comandos para corroborar la configuración correcta de OSPF}, label={cmd:verospf}]
+show ip ospf neighbor # Nos debe mostrar en este caso los 4 vecinos por LEAF ya que son dos VLAN de transito por leaf y para esta topología tenemos 2 leaf vecinos.
+show ip rout ospf # Cada ruta remota muestra los 2 siguientes saltos
+show ip ospf interface # Las VLAN 101 y 102 activas mientras que VLAN 200 pasiva
+\end{comando}
+
+Un ejemplo de como se debe ver los vecinos de OSPF del switch leaf L1 es el siguiente:
+
+\begin{comando}[caption={Ejemplo de rutas del leaf L1 (salida de \texttt{show ip route ospf})}, label={cmd:rutasL1}]
+10.0.2.0/24   ospf  vía 172.16.1.2   (VLAN 101 L2)
+10.0.2.0/24   ospf  vía 172.16.2.2   (VLAN 102 L2)
+10.0.3.0/24   ospf  vía 172.16.1.3   (VLAN 101 L3)
+10.0.3.0/24   ospf  vía 172.16.2.3   (VLAN 102 L3)
+\end{comando}
+
+\subsubsection{Resultados de la implementación de OSPF}
+
+De la misma forma que el intento anterior de ECMP, los resultados son exactamente los mismos, mientras más flujos mejor se comporta la red, mientras menos flujos más riesgo de colisiones existe, y de la misma forma no sabemos como es que se esta comportando el protocolo o como toma las decisiones para redirigir tráfico de paquetes ya que la documentación del switch 2930f no menciona algo concreto al respecto.
+
+\subsection{Tercer acercamiento: RFC 7424}
+
+El RFC 7424~\cite{rfc7424} lleva por título "Mecanismos para la optimization del uso de los componentes de los enlaces de ECMP y Link Aggregation Group (LAG) en redes, donde la parte que nos importa en realidad para este experimento es la optimización y mecanismos para ECMP, de manera general, es un documento informativo únicamente, el cual describe el problema de balanceo de carga y propone formas para resolverlo.\\
+
+ECMP reparte su tráfico por hash, en otras palabras, hace sus operaciones sobre los campos del paquete que siempre manda el mismo flujo por un mismo enlace, y de ahí surge nuestro problema, el hash ignora la carga del paquete, y por ello es que surgen las colisiones entre cantidades menores de flujos pero no para cantidades grandes de flujos, también el RFC se va a manejar sobre un tipo de flujo de paquetes en concreto, el cuál es \textit{Large Load Large Flow} (LLLF) que se interpreta como flujos de paquetes pesados. \\
+
+El RFC 7424 propone lo siguiente para poder optimizar el balanceo de carga usando ECMP:
+
+\begin{enumerate}
+  \item Detectar los flujos grandes a base de muestras de paquetes (sFlow~\cite{rfc3176}, NetFlow~\cite{rfc3954}) o contadores por flujo en los equipos.
+  \item Un flujo de paquetes se considera grande cuando supera un umbral de tasa de forma sostenida (Ej. 10\% de la capacidad del enlace por 1 segundo)
+  \item Medir el desbalance de carga entre el uso de un enlace y el promedio de todos los enlaces
+  \item Rebalancear los flujos de paquetes, mover los flujos grandes del hash y asignarlos a un enlace menos cargado, el resto del tráfico sigue en el hash (Ej. Policy-Based Routing (PBR))
+  \item Hacer uso de una unidad central de control (toma de decisiones y mediciones)
+  \item No mover demasiado seguido flujos para evitar oscilaciones y desorden de paquetes
+  \item Tener en cuenta que la congestión es de doble sentido (Ej. spine -> leaf, leaf -> spine)
+\end{enumerate}
+
+El RFC 7424 precisamente muestra de ejemplo la topología que se utiliza para este experimento, spine-leaf con 2 spines y 3 leafs.\\
+
+\subsection{Implementación del RFC 7424}
+
+Para implementar los mecanismos sugeridos previamente se realizó lo siguiente:
+
+\begin{table}[H]
+  \centering
+  \caption{Tabla de propuesta del RFC-Implementación}
+  \label{tab:imprfc}
+  \begin{tabular}{p{5cm} p{10.5cm}}
+    \toprule
+    \textbf{Propuesta del RFC} & \textbf{Implementación}\\
+    \midrule
+    Contadores por flujo & Una regla OpenFlow por cada par de hosts en los spines, cada una con su contadores\\
+    Umbral de flujos grandes & 100Mbps (10\% de cada link), Deja de ser grande al bajar el 80\% de la carga del flujo\\
+    Medición del desbalance & Uso de los dos uplinks de cada leaf con contadores de puerto en los spine\\
+    PBR & Rutas con más prioridad por prefijo (/32 o /24) en los leaf\\
+    Entidad central & El equipo del controlador con un programa de rebalanceo\\
+    No mover demasiado & Una decisión de movimiento de flujo cada 10 segundos\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Programa de rebalanceo entre links de la topología}
+
+Los programas utilizados para poder realizar el balanceo y la carga de flujos son hybrid\_spine\_flows.py y rebalanceo.py, donde el primero prepara los flujos y los carga a los spine, además de verificar que se subieron correctamente, y el segundo lee los contadores de flujo de los puertos en los spine y toma las decisiones de mvoer o no los flujos de paquetes dependiendo de los umbrales mencionados.\\
+
+Por una parte el primer programa en la topología propuesta se comunica con RESTCONF~\cite{rfc8040} que es la API web de ODL, dentro de este puede realizar 5 acciones diferentes:
+
+\begin{enumerate}
+  \item Instalar las reglas o flujos de ODL: coloca los flujos necesarios dependiendo de la red en la tabla de hardware de cada spine, las de mayor prioridad se aplican primero:
+  \begin{tabular}{p{1.5cm} p{5.5cm} p{1.5cm} p{5.5cm}}
+    \hline
+    Prioridad & Regla & Cantidad & Razón\\
+    \hline
+    350 & ARP de cada leaf hacia el resto & 3 & Permitir a los leafs encontrarse\\
+    \hline
+    350 & OSPF de cada leaf hacia el resto & 3 & Permitir a OSPF funcionar a través del spine\\
+    \hline
+    300 & Cada par host-host & 54 & Medición, cada flujo tiene su propio contador\\
+    \hline
+    250 & IPs de tránsito & 6 & Tráfico dirigido a los leafs\\
+    \hline
+    200 & Cada subred de los leaf & 3 & Funcionamiento ordinario\\
+  \end{tabular}
+  \item Borrar solo las reglas temporales (llevan prefijo para ubicarlas), no tocar las que establece OSPF
+  \item Verificar que funcione correctamente la red
+  \begin{itemize}
+    \item Que el spine esté conectado a ODL
+    \item Que los puertos hacia los leafs esten dentro de la instancia de ODL
+    \item Contar las reglas guardadas en ODL y cuántas si estan en el switch
+  \end{itemize}
+  \item Medir Mbps de subida y bajada entre cada leaf y cada spine a través de los puertos.
+\end{enumerate}
+
+El segundo programa es la entidad central, en un ciclo continuo reutiliza las mediciones de el programa anterior para que cada 10 segundos en cada leaf:
+
+\begin{enumerate}
+  \item Mide el throughput que manda el leaf por ambos spine cada 3 segundos y calcular el desbalance entre ambos links
+  \item Decidir si hay movimiento de flujos o no en base a los umbrales de carga, donde si pasa del 25\% el desbalance entre ambos links y el enlace más cargado supera el 80\% de uso.
+  \item Determinar que mover, primero mueve los flujos grandes al spine sin carga.
+  \item Comprobar si el flujo cabe en el link a mover, el flujo movido no debe hacer pasar del 95\% entre links de los spine, si es el caso la decisión es mover el que deja la carga lo más pareja posible, en caso de que ninguno cabe se registra "sin capacidad" y no hace nada (Caso de 3Gbps en un máximo de 2Gbps entre links)
+  \item Comprobar que el camino está disponible, junto con OSPF se revisa que en el siguiente salto el otro spine este disponible
+  \item Mover, en base a una sesión de SSH al leaf agrega una ruta con prefijo de mayor prioridad hacia el spine que este libre y de esta forma el flujo cambia de spine sin afectar al resto.
+  \item Retirar la ruta, la ruta temporal se elimina una vez que se cumplen cualquiera de los siguientes 3 casos:
+  \begin{itemize}
+    \item El tráfico de la ruta lleva 30 segundos por debajo del umbral.
+    \item OSPF pierde al vecino porque se cayó.
+    \item Se detiene el programa en plena ejecución.
+  \end{itemize}
+  \item Registrar los movimientos en un csv para monitoreo e historial (hora, leaf, destino, spine, Mbps, uso y desbalance)
+\end{enumerate}
+
+Además de esto, los programas cuentan con protecciones para su ejecución:
+
+\begin{itemize}
+  \item Si un spine deja de funcionar, avisa por medio de la consola y no toma decisiones de movimiento
+  \item Cuenta con un modo de simulación, iniciar el programa con el parametro --simular permite ver como se comportaría como prueba.
+  \item Para las sesiones SSH se necesitan credenciales, las cuales no están en el código, si no que se manejan con variables de entorno del equipo
+\end{itemize}
+
+\subsubsection{Configuración de los switches}
+
+La configuración de los switches leaf permanece igual manteniendo OSPF sin agregar nada adicional a lo trabajado en el intento anterior, por otra parte, los spine con ODL si requieren flujos adicionales debido a que los paquetes OSPF (hello, etc.) no pasan por los spine, en el intento anterior funcionaron correctamente debido a que los switches spine estaban funcionando como switches de capa 2 por un error de configuración, donde la instancia de ODL estaba en la VLAN default y no en la capa de datos, permitiendo que si pasaran los paquetes, sin embargo al cambiar esto y tener ODL activo entre spine-leaf los paquetes ya no pasaban.\\
+
+\subsubsection{Resultados del RFC 7424}
+
+Cuando ECMP pone dos flujos grandes en el mismo spine, el programa lo detecta en un segundo ya que los contadores de los puertos son precisamente cada segundo, toma las decisiones de movimientos y la pérdida de paquetes que se tenia antes desaparece, sin embargo hay una limitación, y es que los spine solamente soportan hasta 2Gbps entre sí, caso que al usar más de 2 pares de hosts simultaneamente no serían soportados por la limitación física de la topología, la solución es usar links con más capacidad de carga o usar grupos LAG o LACP que permiten usar múltiples links físicos como si fueran uno solo lógico.\\
+
+Los siguientes fueron los resultados que respaldan lo anterior:
+
+\begin{sidewaysfigure}[p]
+  \centering
+  \includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{mbpsrfc.png}
+  \caption{Resultados de la topología hídrida en Mbit/s para todos los experimentos usando programa de rebalanceo.}
+  \label{fig:mbpsrfc}
+\end{sidewaysfigure}
+
+El throughput de los hosts haciendo uso de esta topología y el programa de rebalanceo es exactamente el mismo que el primer experimento, ya que los hosts no se vieron afectados en estos experimentos, manteniendo los mismos patrones.
+
+\begin{sidewaysfigure}[p]
+  \centering
+  \includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{retransmits.png}
+  \caption{Resultados de la topología hídrida, retransmits en TCP con el programa de rebalanceo.}
+  \label{fig:retransmits}
+\end{sidewaysfigure}
+
+Las retransmisiones del protocolo TCP por otra parte muestran usando uno y dos pares únicamente retransmisiones al inicio de los flujos, sin embargo al usar más de 3 pares se ve reflejado la limitación que tenemos de solo 2Gbps máximo en todos los links, sin embargo lo importante es con dos pares, demostrando que el programa rebalancea correctamente los flujos evitando retransmisiones excesivas sin el.
+
+\begin{sidewaysfigure}[p]
+  \centering
+  \includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{packetloss.png}
+  \caption{Resultados de la topología hídrida, packet loss en udp con el programa de rebalanceo.}
+  \label{fig:packetloss}
+\end{sidewaysfigure}
+
+De la misma forma que con el protocolo TCP, al usar el protocolo UDP también se ve reflejado el como el programa inicialmente detecta el packet loss, lo corrige y por el resto de la ejecución no hay packet loss, resolviendo los problemas encontrados en el experimento anterior y teniendo la misma limitación de solo 2Gbps máximo compartido entre todos los pares, mostrando precisamente en 3 o más pares simultaneos el packet loss denuevo, pero con la excepción de que un flujo se queda totalmente con un canal debido a la naturaleza del programa que mueve los flujos pesados a un link y si no tienen la capacidad para más no mueve más flujos a ese link ya saturado.
+
+
+
+

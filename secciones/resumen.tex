@@ -1,0 +1,33 @@
+% =====================================================================
+%  Resumen
+% =====================================================================
+\section{Resumen}
+\label{sec:resumen}
+Este documento abarca la realización de 2 experimentos, en donde el primer experimento busca crear una topología física de Spine-Leaf (SL) usando switches Spine configurados como Software Defined Network (SDN), que nos permiten cargar flujos de control para que un controlador OpenDayLight (ODL) pueda enviar instrucciones a estos switches, 
+mientras que los switches Leaf seguirán funcionando como switches tradicionales. Esto con el objetivo de conocer que tan compatibles son ambos modos de operación entre sí y así poder aprovechar ambas ventajas que tienen estos dos tipos de switches. A esta topología se le mencionará como Spine-Leaf Híbrida debido a que hace uso de switches tradicionales y SDN. 
+Lo que se busca conseguir con el primer experimento es poder aprovechar lo mejor de ambos tipos de operación, por una parte la red tradicional que maneja protocolos de red útiles como redes lógicas por VLAN, Equal Cost Multi Path que permite redirigir tráfico de forma estática entre conexiones de los switches, y Open Shortest Path First que permite determinar por medio de el algoritmo de Dijkstra el camino más corto, sin ciclos basado en costos de las conexiones derivado del ancho de banda dinámicamente.
+Y por la otra parte la red definida por software, que nos permite tener visibilidad centralizada de la red, programación del camino de los flujos de tráfico y tener mayor control sobre la red.\\
+
+Definido esto, Se configuraron para todos los switches Leaf 3 VLANs, donde una VLAN se configuró para acceso remoto por SSH y poder configurarla mediante su IP, otra VLAN que se utiliza para la capa de datos entre hosts y finalmente otra VLAN para puertos sin usar. Para los switches Spine se configuraron 3 VLANs, además de la VLAN de SSH y otra para puertos sin usar, se configuró una VLAN para la instancia de ODL y permitir su funcionamiento como SDN junto con el controlador\\
+
+Posteriormente se instaló ODL~\cite{odllist} en una computadora, la cual se encargará de controlar la red por medio de los flujos que se carguen en el. El controlador ODL se encargará de cargar los flujos en los switches spine y así tener una red funcional con ambas partes de la topología.
+Con esto hecho el primer experimento habría terminado mostrando que ambas partes de la red no son tan compatibles y muestran saturación de los canales disponibles en la red desequitativa sin tener un control de ello.\\
+
+Finalmente, se realizaron pruebas de iperf3~\cite{iperf3}, el cual es una herramienta para pruebas de rendimiento de red, en las cuales se verificaba que la red funcionaba correctamente entre los hosts de diferentes subredes y las mismas subredes.\\
+
+En el segundo experimento, después de haber tenido éxito y configurado correctamente ambas partes de la red propuesta en el primer experimento, ahora se busca poder balancear la carga de paquetes que pueda llegar a haber entre cada subred hacia los switches spine, esto con el fin de poder aprovechar en su totalidad el ancho de banda total que hay en la red a través de las conexiones entre spine-leaf.\\
+
+La implementación para el balanceo de carga es usar una VLAN de tránsito hacia cada spine. Como primer intento, se configuraron los links que hay entre los switches Leaf con los switches Spine con el protocolo Link Aggregation Control Protocol (LACP) con el objetivo de juntar links para que funcionen como un solo canal lógico, sin embargo no funcionó debido a que tienen que ir forzosamente los links a juntar hacia un mismo switch y no dos diferentes como se intentó.\\ 
+
+En el segundo intento, se configuró ECMP en los switches Leaf el cuál distribuye el tráfico entre los links que tenga el switch hacia otros switches a través de hash, sin embargo los switches usados para este experimento no lograron distribuir correctamente el tráfico teniendo la limitación de decisión a ciegas, ya que la decisión la toman por costo de ruta estática y no por link que esta saturado o no.\\
+
+Como tercer intento, se buscó probar otra alternativa a ECMP el cuál es OSPF el cuál además de hacer lo mismo que ECMP de forma dinámica a través de rutas que los switches aprenden solas usando paquetes ''Hello'' con los cuales pueden ver a sus switches vecinos incluidos los switches Spine de SDN y de esta forma redirigir el tráfico a través de las rutas existentes, sin embargo también fallo por la misma razón, lo cual generó el patrón donde los switches del experimento no estan tomando la decisión de redirigir el tráfico por links saturados o libres, si no que lo hacen estáticamente y sin métricas de saturación por link, funcionando únicamente con más de 8 flujos por link, mientras que con menos de 8 flujos resultaba en colisiones ya que se saturaba un canal con más ancho de banda del que podía soportar la red.\\
+
+Finalmente, el último intento fue optar por un programa que lea métricas de los switches y tome la decisión de establecer rutas temporales dinámicamente para poder posteriormente indicarle al switch mover el flujo hacia el link que no este saturado y así redirigir el tráfico correctamente.\\
+
+Para esto y basado en el RFC 7424~\cite{rfc7424} el cuál nos da la guía teórica de como poder conseguir el balanceo de carga entre switches y evitar la saturación de un link únicamente en lugar de ambos, el programa hace uso de la regla policy-based routing (PBR) como lo menciona el RFC 7424, el cuál provee control sobre flujos de tráfico permitiendo a los switches o routers evaluar atributos adicionales de paquetes, aunque si bien este balanceo se hace por software para crear reglas en los switches que ajusten el tráfico, no se afecta el rendimiento ya que el programa hace todo a través de los switches creando una ruta temporal en el leaf de origen y la retira una vez que haya terminado el flujo o que se redujo hasta cierto límite porcentual de uso del flujo después de un intervalo de tiempo.\\
+
+Por último, para poder comprobar que el segundo experimento usando el programa podía ser exitóso, se hizo uso de otro programa en el cual se hacen pruebas exhaustivas con diferentes tamaños de paquetes y con los protocolos de red Transmission Control Protocol (TCP) y User Datagram Protocol (UDP) y a su vez con diferentes iteraciones de pares de hosts conectados entre sí.
+
+
+\clearpage
